@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evil Pac-Man Chase</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Noto+Sans+JP:wght@400;700&display=swap');
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #0a0515; font-family: 'Noto Sans JP', sans-serif; }
+    #gameCanvas { width: 100vw; height: 100vh; display: block; pointer-events: none; }
+    
+    #hud {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #00ffcc;
+      font-family: 'Bangers', cursive;
+      font-size: 24px;
+      text-shadow: 3px 3px 0 #000;
+      z-index: 100;
+      pointer-events: none;
+    }
+    #hud div { margin: 6px 0; }
+    #hud span { color: #ff66aa; }
+    
+    #health-bar {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 200px;
+      height: 30px;
+      background: linear-gradient(180deg, #222 0%, #444 100%);
+      border: 3px solid #ff66aa;
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 100;
+      box-shadow: 0 0 20px rgba(255, 102, 170, 0.5);
+      pointer-events: none;
+    }
+    #health-fill { width: 100%; height: 100%; background: linear-gradient(180deg, #ff6699, #ff3366); transition: width 0.3s; }
+    #health-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-family: 'Bangers', cursive; font-size: 18px; z-index: 101; text-shadow: 2px 2px 0 #000; }
+    
+    #room-indicator {
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffff00;
+      font-family: 'Bangers', cursive;
+      font-size: 24px;
+      text-shadow: 3px 3px 0 #000;
+      z-index: 100;
+      animation: pulse 1s infinite;
+      pointer-events: none;
+    }
+    @keyframes pulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.1); } }
+    
+    #stats-bar {
+      position: absolute;
+      top: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 30px;
+      color: #fff;
+      font-family: 'Bangers', cursive;
+      font-size: 18px;
+      text-shadow: 2px 2px 0 #000;
+      z-index: 100;
+      pointer-events: none;
+    }
+    #stats-bar span { color: #00ffcc; }
+    
+    #powerup-indicator {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffff00;
+      font-family: 'Bangers', cursive;
+      font-size: 20px;
+      text-shadow: 3px 3px 0 #000;
+      z-index: 100;
+      animation: glow 0.5s infinite;
+      pointer-events: none;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 20px;
+      border-radius: 10px;
+    }
+    
+    #powerup-hint {
+      position: absolute;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #aaa;
+      font-family: 'Bangers', cursive;
+      font-size: 14px;
+      text-shadow: 2px 2px 0 #000;
+      z-index: 100;
+      pointer-events: none;
+    }
+    
+    #ability-indicator {
+      position: absolute;
+      bottom: 160px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ff00ff;
+      font-family: 'Bangers', cursive;
+      font-size: 18px;
+      text-shadow: 3px 3px 0 #000;
+      z-index: 100;
+      animation: glow 0.5s infinite;
+      pointer-events: none;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 20px;
+      border-radius: 10px;
+      display: none;
+    }
+    
+    #exit-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #00ff00;
+      font-family: 'Bangers', cursive;
+      font-size: 32px;
+      text-shadow: 3px 3px 0 #000;
+      z-index: 100;
+      animation: pulse 0.5s infinite;
+      pointer-events: none;
+      display: none;
+    }
+    @keyframes glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+    
+    #controls { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #fff; font-family: 'Bangers', cursive; font-size: 16px; text-shadow: 2px 2px 0 #000; z-index: 100; text-align: center; pointer-events: none; }
+    
+    #damage-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, transparent 0%, rgba(255,0,0,0) 100%); pointer-events: none; z-index: 99; transition: all 0.1s; }
+    
+    #game-over { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, rgba(20,0,30,0.95) 0%, rgba(0,0,0,0.98) 100%); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 200; pointer-events: auto; }
+    #game-over h1 { font-family: 'Bangers', cursive; font-size: 90px; color: #ff3366; text-shadow: 5px 5px 0 #000, 0 0 40px #ff3366; margin-bottom: 20px; animation: shake 0.3s infinite; }
+    @keyframes shake { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+    #game-over p { color: #fff; font-family: 'Bangers', cursive; font-size: 28px; margin-bottom: 30px; text-shadow: 2px 2px 0 #000; }
+    #restart-btn { padding: 18px 70px; font-size: 28px; background: linear-gradient(180deg, #ff6699, #ff3366); border: 4px solid #fff; color: white; cursor: pointer; border-radius: 15px; font-family: 'Bangers', cursive; letter-spacing: 2px; text-shadow: 2px 2px 0 #000; box-shadow: 0 5px 30px rgba(255,51,102,0.5); transition: transform 0.2s; }
+    #restart-btn:hover { transform: scale(1.1); }
+    
+    #start-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #1a0a2e 0%, #0a0515 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 200; pointer-events: auto; }
+    #start-screen::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 30% 40%, rgba(255,102,170,0.2) 0%, transparent 50%), radial-gradient(circle at 70% 60%, rgba(102,255,204,0.2) 0%, transparent 50%); }
+    #start-screen h1 { font-family: 'Bangers', cursive; font-size: 70px; color: #ff66aa; text-shadow: 5px 5px 0 #000, 0 0 50px #ff66aa; margin-bottom: 15px; position: relative; z-index: 1; animation: float 2s ease-in-out infinite; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    #start-screen p { color: #fff; font-size: 20px; margin-bottom: 40px; font-family: 'Bangers', cursive; text-shadow: 2px 2px 0 #000; position: relative; z-index: 1; }
+    #start-btn { padding: 18px 70px; font-size: 28px; background: linear-gradient(180deg, #66ffcc, #33ff99); border: 4px solid #fff; color: #1a0a2e; cursor: pointer; border-radius: 15px; font-family: 'Bangers', cursive; letter-spacing: 2px; box-shadow: 0 5px 40px rgba(102,255,204,0.5); transition: transform 0.2s; position: relative; z-index: 1; }
+    #start-btn:hover { transform: scale(1.1); }
+    
+    #pause-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 150; }
+    #pause-title { font-family: 'Bangers', cursive; font-size: 100px; color: #ffcc00; text-shadow: 5px 5px 0 #000, 0 0 30px #ffcc00; margin-bottom: 20px; }
+    #pause-hint { font-family: 'Bangers', cursive; font-size: 30px; color: #fff; text-shadow: 2px 2px 0 #000; animation: pulse 1s infinite; }
+    #controls-hint { position: absolute; bottom: 10px; left: 10px; font-family: 'Bangers', cursive; font-size: 16px; color: #aaa; text-shadow: 1px 1px 0 #000; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  
+  <div id="hud">
+    <div>SCORE: <span id="score">0</span></div>
+    <div>ROOM: <span id="room">1</span></div>
+    <div>LIVES: <span id="lives">3</span></div>
+  </div>
+  <div id="health-bar"><div id="health-fill"></div><span id="health-text">100%</span></div>
+  <div id="room-indicator">ROOM <span id="current-room">1</span></div>
+  <div id="pause-overlay" class="hidden">
+    <div id="pause-content">
+      <div id="pause-title">PAUSED</div>
+      <div id="pause-hint">Press P to resume</div>
+    </div>
+  </div>
+  <div id="powerup-hint">🟡=Speed (Yellow) | 🔴=Shield (Red) | 🔵=Bat (Blue)</div>
+  <div id="controls-hint">WASD=Move | P=Pause | SPACE=Bite</div>
+  <div id="ability-indicator">🔵 BAT POWER! SPACE TO SMACK!</div>
+  <div id="exit-hint">ALL ORBS COLLECTED! GO TO EXIT!</div>
+  <div id="stats-bar">
+    <div>ORBS: <span id="orbs-count">0</span>/<span id="orbs-total">0</span></div>
+    <div>ENEMIES: <span id="enemy-count">0</span></div>
+  </div>
+  <div id="powerup-indicator" class="hidden"></div>
+  <div id="damage-overlay"></div>
+  <div id="controls">WASD: MOVE | COLLECT ORBS | ESCAPE THE EVIL PAC-MEN!</div>
+  
+  <div id="game-over">
+    <h1>CAUGHT!</h1>
+    <p>Final Score: <span id="final-score">0</span></p>
+    <button id="restart-btn">TRY AGAIN</button>
+  </div>
+  
+  <div id="start-screen">
+    <h1>EVIL PAC-MAN CHASE</h1>
+    <p>Escape from the evil Pac-Men through the rooms!</p>
+    <button id="start-btn">START ESCAPE</button>
+  </div>
+
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const engine = new BABYLON.Engine(canvas, true);
+    
+    let scene, camera, glowLayer;
+    let player, playerMesh;
+    let evilPacMen = [];
+    let orbs = [];
+    let powerups = [];
+    let walls = [];
+    let particles = [];
+    let trails = [];
+    let currentRoom = 1;
+    let currentPillarPositions = [];
+    let maxRooms = 5;
+    let score = 0;
+    let lives = 3;
+    let health = 100;
+    let isPlaying = false;
+    let isGameOver = false;
+    let isTransitioning = false;
+    let isPaused = false;
+    let audioCtx = null;
+    let orbsCollected = 0;
+    let totalOrbs = 0;
+    let bgMusic = null;
+    
+    // Power-ups state
+    let speedBoostTimer = 0;
+    let shieldTimer = 0;
+    let scoreMultiplierTimer = 0;
+    let hasBitePower = false;
+    let bitePowerTimer = 0;
+    let biteCooldown = 0;
+    
+    const ROOM_SIZE = 40;
+    const PLAYER_SPEED = 0.18;
+    const ENEMY_SPEED = 0.07;
+
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      startBackgroundMusic();
+    }
+
+    function startBackgroundMusic() {
+      if (!audioCtx) return;
+      
+      // Create ambient drone
+      const osc1 = audioCtx.createOscillator();
+      const gain1 = audioCtx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(60, audioCtx.currentTime);
+      gain1.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      osc1.connect(gain1);
+      gain1.connect(audioCtx.destination);
+      osc1.start();
+      
+      const osc2 = audioCtx.createOscillator();
+      const gain2 = audioCtx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(90, audioCtx.currentTime);
+      gain2.gain.setValueAtTime(0.03, audioCtx.currentTime);
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      osc2.start();
+      
+      bgMusic = { osc1, osc2, gain1, gain2 };
+    }
+
+    function playSound(type) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      if (type === 'collect') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.08);
+      } else if (type === 'powerup') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      } else if (type === 'hurt') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.25);
+      } else if (type === 'escape') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.4);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.4);
+      } else if (type === 'death') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.5);
+      } else if (type === 'boss') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.5);
+      }
+    }
+
+    function createScene() {
+      scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0.13, 0.10, 0.18, 1);
+      scene.ambientColor = new BABYLON.Color3(0.2, 0.15, 0.22);
+      
+      // Camera - third person view behind player
+      camera = new BABYLON.FreeCamera('camera', new BABYLON.Vector3(0, 8, -12), scene);
+      camera.fov = 1.0;
+      camera.inputs.clear();
+      
+      // Glow layer
+      glowLayer = new BABYLON.GlowLayer('glow', scene);
+      glowLayer.intensity = 0.4;
+      
+      // Lighting - brighter for powerups visibility
+      const ambient = new BABYLON.HemisphericLight('ambient', new BABYLON.Vector3(0, 1, 0), scene);
+      ambient.intensity = 0.6;
+      ambient.diffuse = new BABYLON.Color3(0.9, 0.9, 1);
+      ambient.groundColor = new BABYLON.Color3(0.4, 0.3, 0.4);
+      
+      const topLight = new BABYLON.PointLight('topLight', new BABYLON.Vector3(0, 20, 0), scene);
+      topLight.diffuse = new BABYLON.Color3(1, 1, 1);
+      topLight.intensity = 0.5;
+      
+      createPlayer();
+      createRoom(1);
+      setupInputs();
+      
+      return scene;
+    }
+
+    function createRoom(roomNum) {
+      // Clear previous room
+      document.getElementById('exit-hint').style.display = 'none';
+      
+      walls.forEach(w => w.dispose());
+      walls = [];
+      orbs.forEach(o => o.dispose());
+      orbs = [];
+      powerups.forEach(p => {
+        if (p.mesh) p.mesh.dispose();
+        if (p.inner) p.inner.dispose();
+      });
+      powerups = [];
+      evilPacMen.forEach(e => {
+        if (e.mesh) e.mesh.dispose();
+        if (e.inner) e.inner.dispose();
+      });
+      evilPacMen = [];
+      particles.forEach(p => p.dispose());
+      particles = [];
+      trails.forEach(t => t.dispose());
+      trails = [];
+      
+      // Floor
+      const floor = BABYLON.MeshBuilder.CreateGround('floor', { width: ROOM_SIZE, height: ROOM_SIZE }, scene);
+      const floorMat = new BABYLON.StandardMaterial('floorMat', scene);
+      floorMat.diffuseColor = new BABYLON.Color3(0.18, 0.15, 0.22);
+      floor.material = floorMat;
+      
+      // Floor grid pattern
+      for (let i = -ROOM_SIZE/2 + 2; i < ROOM_SIZE/2; i += 4) {
+        for (let j = -ROOM_SIZE/2 + 2; j < ROOM_SIZE/2; j += 4) {
+          const gridTile = BABYLON.MeshBuilder.CreateGround(`grid${i}${j}`, { width: 3.5, height: 3.5 }, scene);
+          gridTile.position = new BABYLON.Vector3(i, 0.01, j);
+          const gridMat = new BABYLON.StandardMaterial(`gridMat${i}${j}`, scene);
+          gridMat.diffuseColor = new BABYLON.Color3(0.22, 0.19, 0.28);
+          gridMat.alpha = 0.5;
+          gridTile.material = gridMat;
+          walls.push(gridTile);
+        }
+      }
+      
+      // Room walls
+      const wallMat = new BABYLON.StandardMaterial('wallMat', scene);
+      wallMat.diffuseColor = new BABYLON.Color3(0.2, 0.15, 0.3);
+      wallMat.emissiveColor = new BABYLON.Color3(0.05, 0.02, 0.08);
+      
+      const doorSize = 6;
+      const halfSize = ROOM_SIZE / 2;
+      
+      // Walls with doors
+      const topWallLeft = BABYLON.MeshBuilder.CreateBox('topWallLeft', { width: halfSize - doorSize/2, height: 3, depth: 1 }, scene);
+      topWallLeft.position = new BABYLON.Vector3(-halfSize/2 - (doorSize/4), 1.5, -halfSize);
+      topWallLeft.material = wallMat;
+      walls.push(topWallLeft);
+      
+      const topWallRight = BABYLON.MeshBuilder.CreateBox('topWallRight', { width: halfSize - doorSize/2, height: 3, depth: 1 }, scene);
+      topWallRight.position = new BABYLON.Vector3(halfSize/2 + (doorSize/4), 1.5, -halfSize);
+      topWallRight.material = wallMat;
+      walls.push(topWallRight);
+      
+      const bottomWallLeft = BABYLON.MeshBuilder.CreateBox('bottomWallLeft', { width: halfSize - doorSize/2, height: 3, depth: 1 }, scene);
+      bottomWallLeft.position = new BABYLON.Vector3(-halfSize/2 - (doorSize/4), 1.5, halfSize);
+      bottomWallLeft.material = wallMat;
+      walls.push(bottomWallLeft);
+      
+      const bottomWallRight = BABYLON.MeshBuilder.CreateBox('bottomWallRight', { width: halfSize - doorSize/2, height: 3, depth: 1 }, scene);
+      bottomWallRight.position = new BABYLON.Vector3(halfSize/2 + (doorSize/4), 1.5, halfSize);
+      bottomWallRight.material = wallMat;
+      walls.push(bottomWallRight);
+      
+      const leftWall = BABYLON.MeshBuilder.CreateBox('leftWall', { width: 1, height: 3, depth: ROOM_SIZE }, scene);
+      leftWall.position = new BABYLON.Vector3(-halfSize, 1.5, 0);
+      leftWall.material = wallMat;
+      walls.push(leftWall);
+      
+      const rightWall = BABYLON.MeshBuilder.CreateBox('rightWall', { width: 1, height: 3, depth: ROOM_SIZE }, scene);
+      rightWall.position = new BABYLON.Vector3(halfSize, 1.5, 0);
+      rightWall.material = wallMat;
+      walls.push(rightWall);
+      
+      // Decorative pillars - more pillars in higher levels
+      const pillarPositions = [
+        { x: -12, z: -12 }, { x: 12, z: -12 },
+        { x: -12, z: 12 }, { x: 12, z: 12 },
+        { x: 0, z: -12 }, { x: 0, z: 12 }
+      ];
+      
+      // Add extra pillars based on room number
+      if (roomNum >= 2) {
+        pillarPositions.push({ x: -6, z: -6 }, { x: 6, z: -6 });
+      }
+      if (roomNum >= 3) {
+        pillarPositions.push({ x: -6, z: 6 }, { x: 6, z: 6 });
+      }
+      if (roomNum >= 4) {
+        pillarPositions.push({ x: -15, z: 0 }, { x: 15, z: 0 });
+      }
+      if (roomNum >= 5) {
+        pillarPositions.push({ x: 0, z: -18 }, { x: 0, z: 18 });
+      }
+      
+      currentPillarPositions = [...pillarPositions];
+      
+      pillarPositions.forEach((pos, i) => {
+        const pillar = BABYLON.MeshBuilder.CreateCylinder(`pillar${i}`, { height: 4, diameter: 2 }, scene);
+        pillar.position = new BABYLON.Vector3(pos.x, 2, pos.z);
+        const pillarMat = new BABYLON.StandardMaterial(`pillarMat${i}`, scene);
+        pillarMat.diffuseColor = new BABYLON.Color3(0.15, 0.1, 0.25);
+        pillarMat.emissiveColor = new BABYLON.Color3(0.03, 0.02, 0.05);
+        pillar.material = pillarMat;
+        walls.push(pillar);
+      });
+      
+      // Create orbs
+      orbsCollected = 0;
+      totalOrbs = 6 + roomNum * 2;
+      
+      for (let i = 0; i < totalOrbs; i++) {
+        let x, z;
+        let validPosition = false;
+        let attempts = 0;
+        
+        while (!validPosition && attempts < 50) {
+          x = (Math.random() - 0.5) * (ROOM_SIZE - 8);
+          z = (Math.random() - 0.5) * (ROOM_SIZE - 8);
+          
+          const distFromCenter = Math.sqrt(x*x + z*z);
+          const nearPillar = pillarPositions.some(p => 
+            Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2) < 3
+          );
+          const playerPos = playerMesh ? playerMesh.position : new BABYLON.Vector3(0, 0, 5);
+          const nearPlayer = Math.sqrt((x - playerPos.x) ** 2 + (z - playerPos.z) ** 2) < 5;
+          
+          if (distFromCenter > 4 && !nearPillar && !nearPlayer) {
+            validPosition = true;
+          }
+          attempts++;
+        }
+        
+        createOrb(x, z, i, 'gold');
+      }
+      
+      // Create power-ups - RED right next to BLUE
+      console.log('Creating powerups for room', roomNum);
+      createPowerup(10, 0, 'speed');    // Yellow - right
+      createPowerup(0, -10, 'bite');    // Blue - top center
+      createPowerup(0, 4, 'shield');    // Red - front center
+      createPowerup(0, 10, 'bite');     // Blue - bottom center
+      createPowerup(-10, 0, 'shield');  // Red - left edge
+      createPowerup(10, -10, 'speed');  // Yellow - top right
+      
+      // DEBUG: Force log what was created
+      console.log('All powerups after creation:');
+      powerups.forEach((p, i) => {
+        console.log('  Powerup', i, '=', p.userData.type, 'at', p.mesh.position.x, p.mesh.position.z);
+      });
+      
+      // Create evil Pac-Men
+      const enemyCount = 1 + Math.floor(roomNum / 2);
+      for (let i = 0; i < enemyCount; i++) {
+        createEvilPacMan(i, false);
+      }
+      
+      // Boss in room 5
+      if (roomNum === maxRooms) {
+        createEvilPacMan(0, true);
+      }
+      
+      // Exit door indicator
+      if (orbsCollected >= totalOrbs) {
+        const doorMat = new BABYLON.StandardMaterial('doorMat', scene);
+        doorMat.diffuseColor = new BABYLON.Color3(0.3, 1, 0.5);
+        doorMat.emissiveColor = new BABYLON.Color3(0.2, 0.8, 0.3);
+        
+        const exitTop = BABYLON.MeshBuilder.CreateGround('exitTop', { width: doorSize, height: 2 }, scene);
+        exitTop.position = new BABYLON.Vector3(0, 0.05, -halfSize + 1);
+        exitTop.material = doorMat;
+        glowLayer.addIncludedOnlyMesh(exitTop);
+        walls.push(exitTop);
+      }
+      
+      updateHUD();
+    }
+
+    function createOrb(x, z, index, type) {
+      let orb;
+      let orbMat;
+      if (type === 'gold') {
+        orb = BABYLON.MeshBuilder.CreatePlane(`orb${index}`, { width: 2.8, height: 1.6 }, scene);
+        orb.position = new BABYLON.Vector3(x, 1.2, z);
+        orb.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
+
+        const bananaTex = new BABYLON.DynamicTexture(`bananaCollectTex${index}`, { width: 512, height: 256 }, scene, true);
+        const ctx = bananaTex.getContext();
+        ctx.clearRect(0, 0, 512, 256);
+
+        const drawBanana = (dx, dy, scale) => {
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.scale(scale, scale);
+
+          const grad = ctx.createLinearGradient(20, 10, 180, 85);
+          grad.addColorStop(0, '#fff7b3');
+          grad.addColorStop(0.5, '#ffd54a');
+          grad.addColorStop(1, '#ffbf2f');
+
+          ctx.beginPath();
+          ctx.moveTo(18, 52);
+          ctx.quadraticCurveTo(96, 98, 182, 44);
+          ctx.quadraticCurveTo(96, 116, 24, 74);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(32, 50);
+          ctx.quadraticCurveTo(95, 78, 165, 42);
+          ctx.quadraticCurveTo(95, 64, 36, 56);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(255,255,230,0.4)';
+          ctx.fill();
+
+          ctx.fillStyle = '#6d9f2d';
+          ctx.fillRect(174, 36, 8, 13);
+          ctx.fillStyle = '#3a2415';
+          ctx.fillRect(17, 51, 4, 4);
+          ctx.restore();
+        };
+
+        drawBanana(148, 62, 1.0);
+        drawBanana(104, 78, 0.9);
+        drawBanana(193, 80, 0.9);
+
+        bananaTex.update();
+
+        orbMat = new BABYLON.StandardMaterial(`orbMat${index}`, scene);
+        orbMat.diffuseTexture = bananaTex;
+        orbMat.emissiveTexture = bananaTex;
+        orbMat.opacityTexture = bananaTex;
+        orbMat.useAlphaFromDiffuseTexture = true;
+        orbMat.disableLighting = true;
+        orbMat.backFaceCulling = false;
+        orbMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
+      } else {
+        orb = BABYLON.MeshBuilder.CreateSphere(`orb${index}`, { diameter: 0.7, segments: 16 }, scene);
+        orb.position = new BABYLON.Vector3(x, 1, z);
+
+        orbMat = new BABYLON.StandardMaterial(`orbMat${index}`, scene);
+        if (type === 'red') {
+          orbMat.diffuseColor = new BABYLON.Color3(1, 0.2, 0.2);
+          orbMat.emissiveColor = new BABYLON.Color3(0.8, 0, 0);
+        } else if (type === 'blue') {
+          orbMat.diffuseColor = new BABYLON.Color3(0.2, 0.5, 1);
+          orbMat.emissiveColor = new BABYLON.Color3(0, 0.3, 0.8);
+        }
+      }
+      
+      orb.material = orbMat;
+      glowLayer.addIncludedOnlyMesh(orb);
+      
+      orb.userData = {
+        baseY: 1,
+        phase: Math.random() * Math.PI * 2,
+        collected: false,
+        type: type
+      };
+      
+      orbs.push(orb);
+      return orb;
+    }
+
+    function createPowerup(x, z, type) {
+      console.log('Creating powerup:', type, 'at', x, z);
+      const group = { mesh: null, inner: null, userData: {}, light: null };
+      
+      // Create simple SPHERE mesh for each type - easy to see
+      let meshColor;
+      let emissiveIntensity;
+      if (type === 'speed') {
+        meshColor = new BABYLON.Color3(1, 1, 0.3); // Bright yellow (with some green)
+        emissiveIntensity = 1.5;
+      } else if (type === 'shield') {
+        meshColor = new BABYLON.Color3(1, 0, 0); // Pure red
+        emissiveIntensity = 1.0;
+      } else {
+        meshColor = new BABYLON.Color3(0.3, 0.8, 1); // Bright cyan-blue
+        emissiveIntensity = 0.2;
+      }
+      
+      let orb = null;
+      const mat = new BABYLON.StandardMaterial(`powerupMat_${type}_${powerups.length}`, scene);
+      mat.diffuseColor = meshColor;
+      mat.emissiveColor = meshColor.scale(emissiveIntensity);
+      mat.specularColor = new BABYLON.Color3(1, 1, 1);
+      mat.specularPower = 64;
+
+      if (type === 'shield') {
+        const root = new BABYLON.TransformNode(`shieldRoot_${powerups.length}`, scene);
+        root.position = new BABYLON.Vector3(x, 0.05, z);
+
+        const box = BABYLON.MeshBuilder.CreateBox(`shieldBox_${powerups.length}`, { width: 1.0, height: 0.55, depth: 1.0 }, scene);
+        box.parent = root;
+        box.position = new BABYLON.Vector3(0, 0.28, 0);
+        box.rotation.y = Math.PI / 6;
+
+        const boxMat = new BABYLON.StandardMaterial(`shieldBoxMat_${powerups.length}`, scene);
+        boxMat.diffuseColor = new BABYLON.Color3(1, 0.12, 0.12);
+        boxMat.emissiveColor = new BABYLON.Color3(0.45, 0.03, 0.03);
+        boxMat.specularColor = new BABYLON.Color3(0.15, 0.15, 0.15);
+        box.material = boxMat;
+
+        const shieldLight = new BABYLON.PointLight(`shieldLight_${powerups.length}`, new BABYLON.Vector3(x, 1.4, z), scene);
+        shieldLight.diffuse = new BABYLON.Color3(1, 0.2, 0.2);
+        shieldLight.intensity = 0.6;
+        shieldLight.range = 4;
+        group.light = shieldLight;
+
+        orb = root;
+        group.inner = box;
+      } else if (type === 'speed') {
+        const root = new BABYLON.TransformNode(`speedRoot_${powerups.length}`, scene);
+        root.position = new BABYLON.Vector3(x, 2.0, z);
+
+        const banana = BABYLON.MeshBuilder.CreatePlane(`banana_${powerups.length}`, { size: 2.2 }, scene);
+        banana.parent = root;
+        banana.position = BABYLON.Vector3.Zero();
+        banana.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
+
+        const bananaTex = new BABYLON.DynamicTexture(`bananaTex_${powerups.length}`, { width: 256, height: 256 }, scene, true);
+        const bananaCtx = bananaTex.getContext();
+        bananaCtx.clearRect(0, 0, 256, 256);
+        bananaCtx.font = '180px Arial';
+        bananaCtx.textAlign = 'center';
+        bananaCtx.textBaseline = 'middle';
+        bananaCtx.fillText('🍌', 128, 135);
+        bananaTex.update();
+
+        const bananaMat = new BABYLON.StandardMaterial(`bananaMat_${powerups.length}`, scene);
+        bananaMat.diffuseTexture = bananaTex;
+        bananaMat.emissiveTexture = bananaTex;
+        bananaMat.opacityTexture = bananaTex;
+        bananaMat.disableLighting = true;
+        bananaMat.backFaceCulling = false;
+        banana.material = bananaMat;
+
+        const speedLight = new BABYLON.PointLight(`speedLight_${powerups.length}`, new BABYLON.Vector3(x, 2.7, z), scene);
+        speedLight.diffuse = new BABYLON.Color3(1, 0.9, 0.2);
+        speedLight.intensity = 0.8;
+        speedLight.range = 5;
+        group.light = speedLight;
+
+        orb = root;
+        group.inner = banana;
+      } else {
+        orb = BABYLON.MeshBuilder.CreateSphere(`powerup_${type}_${powerups.length}`, { diameter: 1.5, segments: 16 }, scene);
+        orb.position = new BABYLON.Vector3(x, 2.5, z);
+        orb.material = mat;
+        console.log('  Powerup mesh created:', orb.name, 'isVisible=', orb.isVisible);
+        const light = new BABYLON.PointLight(`powerupLight_${type}_${powerups.length}`, new BABYLON.Vector3(x, 4, z), scene);
+        light.diffuse = meshColor;
+        light.intensity = 1.2;
+        light.range = 8;
+        group.light = light;
+        console.log('  Light created, type=', type, 'light RGB:', light.diffuse.r, light.diffuse.g, light.diffuse.b);
+      }
+      
+      group.mesh = orb;
+      console.log('>>> CREATED', type.toUpperCase(), 'mesh color RGB:', meshColor.r, meshColor.g, meshColor.b, 'at position', x, z, 'mesh name:', orb.name);
+      
+      group.userData = {
+        type: type,
+        phase: Math.random() * Math.PI * 2,
+        collected: false
+      };
+      
+      powerups.push(group);
+      let colorName = type === 'speed' ? 'YELLOW' : type === 'shield' ? 'RED' : 'BLUE';
+      console.log('Powerup created:', type, '=', colorName, '| Total:', powerups.length);
+    }
+
+    function disposePowerup(powerup) {
+      if (!powerup) return;
+      if (powerup.light) powerup.light.dispose();
+      if (powerup.inner) powerup.inner.dispose();
+      if (powerup.mesh) {
+        const children = powerup.mesh.getChildMeshes ? powerup.mesh.getChildMeshes() : [];
+        children.forEach(child => child && !child.isDisposed() && child.dispose());
+        powerup.mesh.dispose();
+      }
+    }
+
+    function createEvilPacMan(index, isBoss) {
+      const group = { meshes: [], userData: {} };
+      
+      const size = isBoss ? 2.5 : 1.8;
+      
+      // Root transform for the Pac-Man
+      const root = new BABYLON.TransformNode(`pacman${index}`, scene);
+      
+      const faceMat = new BABYLON.StandardMaterial(`faceMat${index}`, scene);
+      const colors = isBoss ? 
+        { body: new BABYLON.Color3(0.3, 0, 0.3), glow: new BABYLON.Color3(0.5, 0, 0.5) } :
+        [
+          { body: new BABYLON.Color3(1, 0.2, 0.2), glow: new BABYLON.Color3(1, 0, 0) },
+          { body: new BABYLON.Color3(0.8, 0, 0.8), glow: new BABYLON.Color3(0.6, 0, 0.6) },
+          { body: new BABYLON.Color3(0.2, 0.2, 1), glow: new BABYLON.Color3(0, 0, 1) },
+          { body: new BABYLON.Color3(1, 0.5, 0), glow: new BABYLON.Color3(1, 0.3, 0) }
+        ][index % 4];
+      
+      faceMat.diffuseColor = colors.body;
+      faceMat.emissiveColor = colors.glow.scale(0.4);
+      
+      // Create Pac-Man style body - use a hemisphere for the body
+      const body = BABYLON.MeshBuilder.CreateSphere(`evilBody${index}`, { diameter: size, segments: 24 }, scene);
+      body.scaling = new BABYLON.Vector3(1, 1, 1);
+      body.material = faceMat;
+      body.parent = root;
+      group.meshes.push(body);
+      
+      // Create mouth - two halves that open and close (like Pac-Man)
+      const mouthMat = new BABYLON.StandardMaterial(`mouthMat${index}`, scene);
+      mouthMat.diffuseColor = new BABYLON.Color3(0.05, 0, 0);
+      
+      // Top lip
+      const topLip = BABYLON.MeshBuilder.CreateSphere(`topLip${index}`, { diameter: size * 0.9, segments: 12 }, scene);
+      topLip.scaling = new BABYLON.Vector3(1, 0.5, 1);
+      topLip.material = faceMat;
+      topLip.parent = root;
+      topLip.position.y = size * 0.2;
+      topLip.position.z = size * 0.1;
+      group.meshes.push(topLip);
+      
+      // Bottom lip
+      const bottomLip = BABYLON.MeshBuilder.CreateSphere(`bottomLip${index}`, { diameter: size * 0.9, segments: 12 }, scene);
+      bottomLip.scaling = new BABYLON.Vector3(1, 0.5, 1);
+      bottomLip.material = faceMat;
+      bottomLip.parent = root;
+      bottomLip.position.y = -size * 0.2;
+      bottomLip.position.z = size * 0.1;
+      group.meshes.push(bottomLip);
+      
+      // Inner mouth (dark)
+      const innerMouth = BABYLON.MeshBuilder.CreateSphere(`innerMouth${index}`, { diameter: size * 0.7, segments: 12 }, scene);
+      innerMouth.scaling = new BABYLON.Vector3(1, 0.3, 0.5);
+      innerMouth.material = mouthMat;
+      innerMouth.parent = root;
+      innerMouth.position.z = size * 0.4;
+      group.meshes.push(innerMouth);
+      group.innerMouth = innerMouth;
+      
+      // Sharp teeth on top
+      const teethMat = new BABYLON.StandardMaterial(`teethMat${index}`, scene);
+      teethMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
+      teethMat.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+      
+      const toothCount = isBoss ? 5 : 3;
+      const topTeeth = [];
+      for (let t = 0; t < toothCount; t++) {
+        const tooth = BABYLON.MeshBuilder.CreateBox(`topTooth${index}${t}`, { 
+          width: 0.12, height: 0.18, depth: 0.1
+        }, scene);
+        const angle = ((t / (toothCount - 1)) - 0.5) * 0.8;
+        tooth.position = new BABYLON.Vector3(angle * size * 0.5, size * 0.05, size * 0.38);
+        tooth.rotation.x = -0.3;
+        tooth.material = teethMat;
+        tooth.parent = root;
+        group.meshes.push(tooth);
+        topTeeth.push(tooth);
+      }
+      group.topTeeth = topTeeth;
+      
+      // Bottom teeth
+      const bottomTeeth = [];
+      for (let t = 0; t < toothCount; t++) {
+        const tooth = BABYLON.MeshBuilder.CreateBox(`bottomTooth${index}${t}`, { 
+          width: 0.12, height: 0.15, depth: 0.1
+        }, scene);
+        const angle = ((t / (toothCount - 1)) - 0.5) * 0.8;
+        tooth.position = new BABYLON.Vector3(angle * size * 0.5, -size * 0.05, size * 0.38);
+        tooth.rotation.x = 0.3;
+        tooth.material = teethMat;
+        tooth.parent = root;
+        group.meshes.push(tooth);
+        bottomTeeth.push(tooth);
+      }
+      group.bottomTeeth = bottomTeeth;
+      
+      // Eyes
+      const eyeMat = new BABYLON.StandardMaterial(`eyeMat${index}`, scene);
+      eyeMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
+      eyeMat.emissiveColor = new BABYLON.Color3(0.8, 0.8, 0.8);
+      
+      const pupilMat = new BABYLON.StandardMaterial(`pupilMat${index}`, scene);
+      pupilMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+      
+      const eyeOffset = isBoss ? 0.4 : 0.28;
+      const eyeY = isBoss ? 0.5 : 0.35;
+      
+      [-1, 1].forEach((side, i) => {
+        const eye = BABYLON.MeshBuilder.CreateSphere(`eye${index}${i}`, { diameter: isBoss ? 0.4 : 0.28 }, scene);
+        eye.position = new BABYLON.Vector3(side * eyeOffset, eyeY, size * 0.35);
+        eye.material = eyeMat;
+        eye.parent = root;
+        group.meshes.push(eye);
+        
+        const pupil = BABYLON.MeshBuilder.CreateSphere(`pupil${index}${i}`, { diameter: isBoss ? 0.2 : 0.14 }, scene);
+        pupil.position = new BABYLON.Vector3(side * eyeOffset, eyeY, size * 0.42);
+        pupil.material = pupilMat;
+        pupil.parent = root;
+        group.meshes.push(pupil);
+      });
+      
+      // Angry eyebrows
+      const browMat = new BABYLON.StandardMaterial(`browMat${index}`, scene);
+      browMat.diffuseColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+      
+      [-1, 1].forEach((side, i) => {
+        const brow = BABYLON.MeshBuilder.CreateBox(`brow${index}${i}`, { width: isBoss ? 0.5 : 0.35, height: 0.1, depth: 0.08 }, scene);
+        brow.position = new BABYLON.Vector3(side * eyeOffset, eyeY + (isBoss ? 0.35 : 0.25), size * 0.4);
+        brow.rotation.z = side * 0.5;
+        brow.material = browMat;
+        brow.parent = root;
+        group.meshes.push(brow);
+      });
+      
+      // Spawn position
+      const spawnPoints = [
+        { x: -15, z: -15 }, { x: 15, z: -15 },
+        { x: -15, z: 10 }, { x: 15, z: 10 },
+        { x: 0, z: -12 }, { x: -8, z: -18 },
+        { x: 8, z: -18 }, { x: -12, z: 0 }
+      ];
+      const spawn = spawnPoints[(index * 2) % spawnPoints.length];
+      let x = spawn.x + (Math.random() - 0.5) * 4;
+      let z = spawn.z + (Math.random() - 0.5) * 4;
+      
+      root.position = new BABYLON.Vector3(x, size / 2 + 0.3, z);
+      
+      group.meshes.forEach(m => glowLayer.addIncludedOnlyMesh(m));
+      
+      group.mesh = root;
+      group.userData = {
+        speed: (isBoss ? 0.07 : ENEMY_SPEED + index * 0.01),
+        direction: new BABYLON.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(),
+        changeTimer: 0,
+        phase: Math.random() * Math.PI * 2,
+        isBoss: isBoss,
+        mouthPhase: Math.random() * Math.PI * 2,
+        wobblePhase: Math.random() * Math.PI * 2,
+        uniqueAngle: (index / 4) * Math.PI * 2
+      };
+      
+      evilPacMen.push(group);
+      
+      if (isBoss) {
+        playSound('boss');
+      }
+    }
+
+    function createPlayer() {
+      if (playerMesh) playerMesh.dispose();
+      
+      const root = new BABYLON.TransformNode('player', scene);
+      
+      // Shield visual
+      const shieldMesh = BABYLON.MeshBuilder.CreateTorus('shield', { diameter: 2.5, thickness: 0.12, tessellation: 32 }, scene);
+      shieldMesh.rotation.x = Math.PI / 2;
+      const shieldMat = new BABYLON.StandardMaterial('shieldMat', scene);
+      shieldMat.diffuseColor = new BABYLON.Color3(0.2, 0.8, 1);
+      shieldMat.emissiveColor = new BABYLON.Color3(0, 0.5, 0.8);
+      shieldMat.alpha = 0;
+      shieldMesh.material = shieldMat;
+      shieldMesh.parent = root;
+      glowLayer.addIncludedOnlyMesh(shieldMesh);
+      
+      // Body
+      const bodyMat = new BABYLON.StandardMaterial('playerBody', scene);
+      bodyMat.diffuseColor = new BABYLON.Color3(0.4, 0.8, 1);
+      bodyMat.emissiveColor = new BABYLON.Color3(0.1, 0.3, 0.5);
+      
+      const torso = BABYLON.MeshBuilder.CreateCylinder('playerBody', { height: 0.8, diameterTop: 0.6, diameterBottom: 0.7 }, scene);
+      torso.position.y = 1.2;
+      torso.material = bodyMat;
+      torso.parent = root;
+      
+      // Legs with pivot points for animation
+      const legMat = new BABYLON.StandardMaterial('legMat', scene);
+      legMat.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.4);
+      
+      const leftLegPivot = new BABYLON.TransformNode('leftLegPivot', scene);
+      leftLegPivot.position = new BABYLON.Vector3(-0.15, 0.8, 0);
+      leftLegPivot.parent = root;
+      
+      const leftLeg = BABYLON.MeshBuilder.CreateCylinder('leftLeg', { height: 0.8, diameter: 0.25 }, scene);
+      leftLeg.position.y = -0.4;
+      leftLeg.material = legMat;
+      leftLeg.parent = leftLegPivot;
+      
+      const rightLegPivot = new BABYLON.TransformNode('rightLegPivot', scene);
+      rightLegPivot.position = new BABYLON.Vector3(0.15, 0.8, 0);
+      rightLegPivot.parent = root;
+      
+      const rightLeg = BABYLON.MeshBuilder.CreateCylinder('rightLeg', { height: 0.8, diameter: 0.25 }, scene);
+      rightLeg.position.y = -0.4;
+      rightLeg.material = legMat;
+      rightLeg.parent = rightLegPivot;
+      
+      // Feet
+      const footMat = new BABYLON.StandardMaterial('footMat', scene);
+      footMat.diffuseColor = new BABYLON.Color3(0.1, 0.1, 0.2);
+      
+      const leftFoot = BABYLON.MeshBuilder.CreateBox('leftFoot', { width: 0.3, height: 0.15, depth: 0.4 }, scene);
+      leftFoot.position = new BABYLON.Vector3(0, -0.75, 0.1);
+      leftFoot.material = footMat;
+      leftFoot.parent = leftLegPivot;
+      
+      const rightFoot = BABYLON.MeshBuilder.CreateBox('rightFoot', { width: 0.3, height: 0.15, depth: 0.4 }, scene);
+      rightFoot.position = new BABYLON.Vector3(0, -0.75, 0.1);
+      rightFoot.material = footMat;
+      rightFoot.parent = rightLegPivot;
+      
+      // Arms
+      const armMat = new BABYLON.StandardMaterial('armMat', scene);
+      armMat.diffuseColor = new BABYLON.Color3(0.4, 0.8, 1);
+      
+      const leftArmPivot = new BABYLON.TransformNode('leftArmPivot', scene);
+      leftArmPivot.position = new BABYLON.Vector3(-0.45, 1.3, 0);
+      leftArmPivot.parent = root;
+      
+      const leftArm = BABYLON.MeshBuilder.CreateCylinder('leftArm', { height: 0.6, diameter: 0.18 }, scene);
+      leftArm.position.y = -0.3;
+      leftArm.rotation.z = 0.3;
+      leftArm.material = armMat;
+      leftArm.parent = leftArmPivot;
+      
+      const rightArmPivot = new BABYLON.TransformNode('rightArmPivot', scene);
+      rightArmPivot.position = new BABYLON.Vector3(0.45, 1.3, 0);
+      rightArmPivot.parent = root;
+      
+      const rightArm = BABYLON.MeshBuilder.CreateCylinder('rightArm', { height: 0.6, diameter: 0.18 }, scene);
+      rightArm.position.y = -0.3;
+      rightArm.rotation.z = -0.3;
+      rightArm.material = armMat;
+      rightArm.parent = rightArmPivot;
+      
+      // Head
+      const headMat = new BABYLON.StandardMaterial('playerHead', scene);
+      headMat.diffuseColor = new BABYLON.Color3(1, 0.9, 0.8);
+      headMat.emissiveColor = new BABYLON.Color3(0.1, 0.05, 0.02);
+      
+      const head = BABYLON.MeshBuilder.CreateSphere('playerHead', { diameter: 0.7 }, scene);
+      head.position.y = 1.9;
+      head.scaling = new BABYLON.Vector3(1, 1.1, 1);
+      head.material = headMat;
+      head.parent = root;
+      
+      // Eyes
+      const eyeMat = new BABYLON.StandardMaterial('playerEye', scene);
+      eyeMat.diffuseColor = new BABYLON.Color3(0.2, 0.5, 1);
+      eyeMat.emissiveColor = new BABYLON.Color3(0.1, 0.3, 0.8);
+      
+      [-0.15, 0.15].forEach((x, i) => {
+        const eye = BABYLON.MeshBuilder.CreateSphere(`playerEye${i}`, { diameter: 0.15 }, scene);
+        eye.position = new BABYLON.Vector3(x, 1.95, 0.32);
+        eye.material = eyeMat;
+        eye.parent = root;
+        glowLayer.addIncludedOnlyMesh(eye);
+      });
+      
+      // Hair
+      const hairMat = new BABYLON.StandardMaterial('playerHair', scene);
+      hairMat.diffuseColor = new BABYLON.Color3(0.2, 0.15, 0.3);
+      hairMat.emissiveColor = new BABYLON.Color3(0.05, 0.03, 0.08);
+      
+      for (let i = 0; i < 5; i++) {
+        const spike = BABYLON.MeshBuilder.CreateCylinder(`hair${i}`, { height: 0.3, diameterTop: 0, diameterBottom: 0.15 }, scene);
+        const angle = (i / 5) * Math.PI - Math.PI / 2;
+        spike.position = new BABYLON.Vector3(Math.cos(angle) * 0.2, 2.35, Math.sin(angle) * 0.15);
+        spike.rotation.x = -0.5;
+        spike.rotation.z = angle * 0.3;
+        spike.material = hairMat;
+        spike.parent = root;
+      }
+      
+      // Player glow
+      const playerLight = new BABYLON.PointLight('playerLight', new BABYLON.Vector3(0, 2, 0), scene);
+      playerLight.diffuse = new BABYLON.Color3(0.4, 0.8, 1);
+      playerLight.intensity = 0.5;
+      playerLight.range = 8;
+      playerLight.parent = root;
+      
+      // Position player
+      root.position = new BABYLON.Vector3(0, 0, ROOM_SIZE/2 - 4);
+      playerMesh = root;
+      playerMesh.shield = shieldMesh;
+      playerMesh.leftLeg = leftLegPivot;
+      playerMesh.rightLeg = rightLegPivot;
+      playerMesh.leftArm = leftArmPivot;
+      playerMesh.rightArm = rightArmPivot;
+      playerMesh.runPhase = 0;
+      playerMesh.isMoving = false;
+    }
+
+    function createParticleEffect(position, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const particle = BABYLON.MeshBuilder.CreateSphere(`particle${i}`, { diameter: 0.2 }, scene);
+        particle.position = position.clone();
+        const mat = new BABYLON.StandardMaterial(`particleMat${i}`, scene);
+        mat.diffuseColor = color;
+        mat.emissiveColor = color.scale(0.8);
+        particle.material = mat;
+        glowLayer.addIncludedOnlyMesh(particle);
+        
+        const angle = (i / count) * Math.PI * 2;
+        particle.userData = {
+          velocity: new BABYLON.Vector3(
+            Math.cos(angle) * 0.3,
+            0.2 + Math.random() * 0.2,
+            Math.sin(angle) * 0.3
+          ),
+          lifetime: 30
+        };
+        particles.push(particle);
+      }
+    }
+
+    function createTrail() {
+      if (!playerMesh || playerMesh.trailCooldown > 0) return;
+      
+      const trail = BABYLON.MeshBuilder.CreateSphere('trail', { diameter: 0.3 }, scene);
+      trail.position = playerMesh.position.clone();
+      trail.position.y = 0.5;
+      
+      const mat = new BABYLON.StandardMaterial('trailMat', scene);
+      mat.diffuseColor = new BABYLON.Color3(0.4, 0.8, 1);
+      mat.emissiveColor = new BABYLON.Color3(0.2, 0.4, 0.6);
+      mat.alpha = 0.6;
+      trail.material = mat;
+      glowLayer.addIncludedOnlyMesh(trail);
+      
+      trail.userData = { lifetime: 20 };
+      playerMesh.trailCooldown = 3;
+      trails.push(trail);
+    }
+
+    function setupInputs() {
+      const keys = {};
+      
+      window.addEventListener('keydown', e => {
+        keys[e.key.toLowerCase()] = true;
+        if (e.key === ' ') {
+          keys['space'] = true;
+        }
+        if (e.key === 'p' || e.key === 'P') {
+          if (isPlaying && !isGameOver) {
+            isPaused = !isPaused;
+            document.getElementById('pause-overlay').style.display = isPaused ? 'flex' : 'none';
+          }
+        }
+      });
+      
+      window.addEventListener('keyup', e => {
+        keys[e.key.toLowerCase()] = false;
+      });
+      
+      document.getElementById('start-btn').addEventListener('click', () => {
+        isPlaying = true;
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('start-screen').style.display = 'none';
+        if (!audioCtx) initAudio();
+        createPlayer();
+        createRoom(1);
+        currentRoom = 1;
+        score = 0;
+        lives = 3;
+        health = 100;
+        speedBoostTimer = 0;
+        shieldTimer = 0;
+        scoreMultiplierTimer = 0;
+        hasBitePower = false;
+        bitePowerTimer = 0;
+        biteCooldown = 0;
+        document.getElementById('ability-indicator').style.display = 'none';
+        updateHUD();
+      });
+      
+      document.getElementById('restart-btn').addEventListener('click', () => {
+        isPlaying = true;
+        isGameOver = false;
+        document.getElementById('game-over').style.display = 'none';
+        if (!audioCtx) initAudio();
+        createPlayer();
+        createRoom(1);
+        currentRoom = 1;
+        score = 0;
+        lives = 3;
+        health = 100;
+        speedBoostTimer = 0;
+        shieldTimer = 0;
+        scoreMultiplierTimer = 0;
+        hasBitePower = false;
+        bitePowerTimer = 0;
+        biteCooldown = 0;
+        document.getElementById('ability-indicator').style.display = 'none';
+        updateHUD();
+      });
+      
+      scene.registerBeforeRender(() => {
+        if (!isPlaying || isGameOver || isTransitioning || isPaused) return;
+        
+        // Update power-up timers
+        if (speedBoostTimer > 0) {
+          speedBoostTimer--;
+          if (speedBoostTimer % 60 === 0) {
+            document.getElementById('powerup-indicator').textContent = `SPEED BOOST: ${Math.ceil(speedBoostTimer/60)}s`;
+          }
+        }
+        if (shieldTimer > 0) {
+          shieldTimer--;
+          playerMesh.shield.material.alpha = 0.3 + Math.sin(Date.now() * 0.01) * 0.2;
+          if (shieldTimer % 60 === 0) {
+            document.getElementById('powerup-indicator').textContent = `SHIELD: ${Math.ceil(shieldTimer/60)}s`;
+          }
+        }
+        if (scoreMultiplierTimer > 0) {
+          scoreMultiplierTimer--;
+          if (scoreMultiplierTimer % 60 === 0) {
+            document.getElementById('powerup-indicator').textContent = `2X SCORE: ${Math.ceil(scoreMultiplierTimer/60)}s`;
+          }
+        }
+        if (speedBoostTimer === 0 && shieldTimer === 0 && scoreMultiplierTimer === 0) {
+          document.getElementById('powerup-indicator').classList.add('hidden');
+        }
+        
+        // Update bite power timer
+        if (biteCooldown > 0) biteCooldown--;
+        if (hasBitePower) {
+          bitePowerTimer--;
+          if (bitePowerTimer % 60 === 0 && bitePowerTimer > 0) {
+            document.getElementById('ability-indicator').textContent = `BITE POWER: ${Math.ceil(bitePowerTimer/60)}s`;
+          }
+          if (bitePowerTimer <= 0) {
+            hasBitePower = false;
+            document.getElementById('ability-indicator').style.display = 'none';
+          }
+        }
+        
+        // Bite power attack on SPACE
+        if (hasBitePower && keys['space'] && biteCooldown === 0) {
+          const biteRange = 3;
+          evilPacMen.forEach(enemy => {
+            const dist = enemy.mesh.position.subtract(playerMesh.position).length();
+            if (dist < biteRange) {
+              enemy.mesh.dispose();
+              createParticleEffect(enemy.mesh.position, new BABYLON.Color3(1, 0.2, 0.2), 20);
+              playSound('powerup');
+              score += 50;
+              updateHUD();
+            }
+          });
+          evilPacMen = evilPacMen.filter(e => !e.mesh.isDisposed());
+          biteCooldown = 30;
+        }
+        
+        // Player movement
+        let moveX = 0, moveZ = 0;
+        if (keys['w'] || keys['arrowup']) moveZ = -1;
+        if (keys['s'] || keys['arrowdown']) moveZ = 1;
+        if (keys['a'] || keys['arrowleft']) moveX = 1;
+        if (keys['d'] || keys['arrowright']) moveX = -1;
+        
+        if (playerMesh.trailCooldown) playerMesh.trailCooldown--;
+        
+        // Update camera to follow player from behind
+        const cameraOffset = new BABYLON.Vector3(0, 6, 10);
+        const targetPos = playerMesh.position.add(cameraOffset);
+        camera.position = BABYLON.Vector3.Lerp(camera.position, targetPos, 0.1);
+        camera.setTarget(playerMesh.position.add(new BABYLON.Vector3(0, 2, 0)));
+        
+        if (moveX !== 0 || moveZ !== 0) {
+          const speed = speedBoostTimer > 0 ? PLAYER_SPEED * 1.8 : PLAYER_SPEED;
+          const moveDir = new BABYLON.Vector3(moveX, 0, moveZ).normalize().scale(speed);
+          const newPos = playerMesh.position.add(moveDir);
+          
+          if (!checkCollision(newPos)) {
+            playerMesh.position = newPos;
+            createTrail();
+          }
+          
+          // Running animation
+          playerMesh.isMoving = true;
+          playerMesh.runPhase += 0.3;
+          const legSwing = Math.sin(playerMesh.runPhase) * 0.8;
+          playerMesh.leftLeg.rotation.x = legSwing;
+          playerMesh.rightLeg.rotation.x = -legSwing;
+          playerMesh.leftArm.rotation.x = -legSwing * 0.7;
+          playerMesh.rightArm.rotation.x = legSwing * 0.7;
+          
+          // Bounce effect
+          playerMesh.position.y = Math.abs(Math.sin(playerMesh.runPhase * 2)) * 0.15;
+          
+          // Face the direction of movement - use else if to prevent overwriting
+          if (moveZ !== 0) {
+            // Z direction takes priority
+            if (moveZ < 0) {
+              playerMesh.rotation.y = Math.PI; // Face up (negative Z)
+            } else {
+              playerMesh.rotation.y = 0; // Face down (positive Z)
+            }
+          } else if (moveX !== 0) {
+            // X direction only if not moving in Z
+            if (moveX > 0) {
+              playerMesh.rotation.y = Math.PI / 2; // Face left
+            } else {
+              playerMesh.rotation.y = -Math.PI / 2; // Face right
+            }
+          }
+        } else {
+          // Idle animation
+          playerMesh.isMoving = false;
+          playerMesh.leftLeg.rotation.x *= 0.9;
+          playerMesh.rightLeg.rotation.x *= 0.9;
+          playerMesh.leftArm.rotation.x *= 0.9;
+          playerMesh.rightArm.rotation.x *= 0.9;
+          playerMesh.position.y = 0;
+        }
+        
+        // Animate player
+        playerMesh.position.y = Math.sin(Date.now() * 0.005) * 0.1;
+        
+        // Update orbs
+        orbs.forEach((orb, i) => {
+          if (!orb.userData.collected) {
+            orb.position.y = orb.userData.baseY + Math.sin(Date.now() * 0.003 + orb.userData.phase) * 0.2;
+            orb.rotation.y += 0.02;
+            
+            const dist = BABYLON.Vector3.Distance(playerMesh.position, orb.position);
+            if (dist < 1.5) {
+              const multiplier = scoreMultiplierTimer > 0 ? 2 : 1;
+              
+              orb.userData.collected = true;
+              createParticleEffect(orb.position, orb.material.diffuseColor);
+              
+              if (orb.userData.type === 'gold') {
+                score += 10 * multiplier;
+                orbsCollected++;
+              } else if (orb.userData.type === 'red') {
+                score += 50 * multiplier;
+              } else if (orb.userData.type === 'blue') {
+                lives++;
+                document.getElementById('lives').textContent = lives;
+              }
+              
+              orb.dispose();
+              orbs.splice(i, 1);
+              playSound('collect');
+              updateHUD();
+              
+              if (orbsCollected >= totalOrbs) {
+                setTimeout(() => {
+                  if (isPlaying && !isGameOver) {
+                    showExitDoor();
+                  }
+                }, 300);
+              }
+            }
+          }
+        });
+        
+        // Update powerups
+        if (powerups.length > 0 && Math.random() < 0.005) {
+          let types = powerups.map(p => {
+            let color = 'unknown';
+            if (p.userData.type === 'speed') color = 'YELLOW';
+            else if (p.userData.type === 'shield') color = 'RED';
+            else if (p.userData.type === 'bite') color = 'BLUE';
+            return color + '(' + p.userData.type + ')';
+          });
+          console.log('POWERUPS IN GAME:', types.join(', '));
+        }
+        powerups.forEach((powerup, i) => {
+          if (!powerup.userData.collected && powerup.mesh && !powerup.mesh.isDisposed()) {
+            powerup.phase += 0.05;
+            
+            // Animate based on type
+            if (powerup.userData.type === 'bite') {
+              // Animate bat wings
+              const wingAngle = Math.sin(powerup.phase * 3) * 0.8;
+              if (powerup.leftWing && !powerup.leftWing.isDisposed()) powerup.leftWing.rotation.z = wingAngle;
+              if (powerup.rightWing && !powerup.rightWing.isDisposed()) powerup.rightWing.rotation.z = -wingAngle;
+              if (powerup.mesh.getChildMeshes) {
+                const body = powerup.mesh.getChildMeshes()[0];
+                if (body && !body.isDisposed()) body.position.y = 2 + Math.sin(powerup.phase) * 0.5;
+              }
+            } else if (powerup.userData.type === 'shield') {
+              powerup.mesh.scaling = new BABYLON.Vector3(1, 1, 1);
+            } else {
+              powerup.mesh.position.y = 2 + Math.sin(powerup.phase) * 0.5;
+              powerup.mesh.rotation.y += 0.02;
+            }
+            
+            const powerupPos = powerup.userData.type === 'bite' ? 
+              (powerup.mesh.getChildMeshes()[0] ? powerup.mesh.getChildMeshes()[0].absolutePosition : powerup.mesh.position) :
+              powerup.mesh.position;
+            if (powerup.userData.type === 'shield' && powerup.mesh.position) {
+              powerup.mesh.position.y = 0.05;
+            }
+            const dist = BABYLON.Vector3.Distance(playerMesh.position, powerupPos);
+            if (dist < 4) {
+              powerup.userData.collected = true;
+              const particleColor = powerup.userData.type === 'bite' ? 
+                new BABYLON.Color3(0.1, 0.8, 1) : (powerup.userData.type === 'speed' ? 
+                  new BABYLON.Color3(1, 0.95, 0.1) : new BABYLON.Color3(1, 0.2, 0.2));
+              createParticleEffect(powerupPos, particleColor, 25);
+              
+              if (powerup.userData.type === 'speed') {
+                speedBoostTimer = 300;
+                document.getElementById('powerup-indicator').textContent = '🟡 SPEED BOOST: 5s';
+                document.getElementById('powerup-indicator').style.color = '#ffee00';
+                disposePowerup(powerup);
+              } else if (powerup.userData.type === 'shield') {
+                shieldTimer = 300;
+                document.getElementById('powerup-indicator').textContent = '🔴 SHIELD: 5s';
+                document.getElementById('powerup-indicator').style.color = '#ff4444';
+                disposePowerup(powerup);
+              } else if (powerup.userData.type === 'bite') {
+                // Activate bat power
+                hasBitePower = true;
+                bitePowerTimer = 300;
+                document.getElementById('ability-indicator').style.display = 'block';
+                document.getElementById('ability-indicator').textContent = '🔵 BAT POWER! SPACE TO SMACK!';
+                disposePowerup(powerup);
+              }
+              document.getElementById('powerup-indicator').classList.remove('hidden');
+              playSound('powerup');
+              powerups.splice(i, 1);
+            }
+          }
+        });
+        
+        // Update particles
+        particles.forEach((p, i) => {
+          p.userData.lifetime--;
+          p.position.addInPlace(p.userData.velocity);
+          p.userData.velocity.y -= 0.01;
+          if (p.material.alpha !== undefined) p.material.alpha -= 0.05;
+          if (p.userData.lifetime <= 0) {
+            p.dispose();
+            particles.splice(i, 1);
+          }
+        });
+        
+        // Update trails
+        trails.forEach((t, i) => {
+          t.userData.lifetime--;
+          if (t.material.alpha !== undefined) t.material.alpha -= 0.03;
+          if (t.userData.lifetime <= 0) {
+            t.dispose();
+            trails.splice(i, 1);
+          }
+        });
+        
+        // Update evil Pac-Men
+        evilPacMen.forEach(enemy => {
+          enemy.userData.phase += 0.08;
+          enemy.userData.wobblePhase += 0.15;
+          enemy.userData.mouthPhase += 0.2;
+          
+          // Pac-Man chomping animation - mouth opens and closes
+          const chomp = Math.abs(Math.sin(enemy.userData.mouthPhase));
+          const mouthOpen = chomp * 0.5 + 0.1;
+          
+          // Animate top and bottom lips
+          enemy.meshes.forEach(mesh => {
+            if (mesh.name.includes('topLip')) {
+              mesh.position.y = enemy.userData.isBoss ? 0.5 + mouthOpen * 0.8 : 0.35 + mouthOpen * 0.5;
+            }
+            if (mesh.name.includes('bottomLip')) {
+              mesh.position.y = enemy.userData.isBoss ? -0.5 - mouthOpen * 0.8 : -0.35 - mouthOpen * 0.5;
+            }
+          });
+          
+          // Animate inner mouth
+          if (enemy.innerMouth) {
+            enemy.innerMouth.scaling.y = 0.3 + chomp * 0.8;
+            enemy.innerMouth.position.z = (enemy.userData.isBoss ? 2.5 : 1.8) * 0.4 + chomp * 0.2;
+          }
+          
+          // Animate teeth with mouth
+          if (enemy.topTeeth) {
+            enemy.topTeeth.forEach((tooth, i) => {
+              tooth.position.y = (enemy.userData.isBoss ? 2.5 : 1.8) * 0.05 + mouthOpen * 0.4;
+              tooth.visibility = mouthOpen > 0.2 ? 1 : 0;
+            });
+          }
+          if (enemy.bottomTeeth) {
+            enemy.bottomTeeth.forEach((tooth, i) => {
+              tooth.position.y = -(enemy.userData.isBoss ? 2.5 : 1.8) * 0.05 - mouthOpen * 0.4;
+              tooth.visibility = mouthOpen > 0.2 ? 1 : 0;
+            });
+          }
+          
+          // Chase player with unique angle
+          enemy.userData.changeTimer++;
+          if (enemy.userData.changeTimer > 25) {
+            const toPlayer = playerMesh.position.subtract(enemy.mesh.position);
+            toPlayer.y = 0;
+            const distToPlayer = toPlayer.length();
+            toPlayer.normalize();
+            
+            if (enemy.userData.isBoss) {
+              // Boss always chases directly
+              enemy.userData.direction = toPlayer;
+            } else {
+              // Each enemy approaches from different angle
+              const angleOffset = enemy.userData.uniqueAngle;
+              const perpendicular = new BABYLON.Vector3(-toPlayer.z, 0, toPlayer.x);
+              const combinedDir = toPlayer.add(perpendicular.scale(Math.sin(angleOffset) * 0.5)).normalize();
+              
+              // Chase more aggressively when far, strafe when close
+              if (distToPlayer > 15) {
+                enemy.userData.direction = toPlayer;
+              } else {
+                enemy.userData.direction = combinedDir;
+              }
+            }
+            enemy.userData.changeTimer = 0;
+          }
+          
+          // Move enemy
+          const wobble = Math.sin(enemy.userData.wobblePhase) * 0.05;
+          const speed = enemy.userData.isBoss ? 0.08 : ENEMY_SPEED + evilPacMen.indexOf(enemy) * 0.015;
+          const moveDir = enemy.userData.direction.add(new BABYLON.Vector3(wobble, 0, wobble)).normalize();
+          const newEnemyPos = enemy.mesh.position.add(moveDir.scale(speed));
+          
+          // Boundary check
+          const halfSize = ROOM_SIZE / 2 - 2;
+          const inDoorZone = Math.abs(newEnemyPos.x) < 4 && newEnemyPos.z < -halfSize + 2;
+          let canMove = true;
+          
+          if (Math.abs(newEnemyPos.x) > halfSize || Math.abs(newEnemyPos.z) > halfSize) {
+            if (!inDoorZone) canMove = false;
+          }
+          
+          // Pillar collision
+          const pillars = currentPillarPositions;
+          for (const pillar of pillars) {
+            if (Math.sqrt((newEnemyPos.x - pillar.x) ** 2 + (newEnemyPos.z - pillar.z) ** 2) < 2) {
+              canMove = false;
+              break;
+            }
+          }
+          
+          if (canMove) {
+            enemy.mesh.position = newEnemyPos;
+          } else {
+            // Try alternative directions instead of just reversing
+            const toPlayer = playerMesh.position.subtract(enemy.mesh.position);
+            toPlayer.y = 0;
+            const baseDir = toPlayer.normalize();
+            
+            const alternatives = [
+              baseDir,
+              new BABYLON.Vector3(-baseDir.z, 0, baseDir.x),
+              new BABYLON.Vector3(baseDir.z, 0, -baseDir.x),
+              baseDir.negate(),
+              new BABYLON.Vector3(0, 0, 1),
+              new BABYLON.Vector3(1, 0, 0),
+              new BABYLON.Vector3(-1, 0, 0),
+            ];
+            
+            for (const altDir of alternatives) {
+              const testPos = enemy.mesh.position.add(altDir.scale(speed * 2));
+              let valid = true;
+              
+              if (Math.abs(testPos.x) > halfSize || Math.abs(testPos.z) > halfSize) {
+                valid = false;
+              }
+              
+              for (const pillar of pillars) {
+                if (Math.sqrt((testPos.x - pillar.x) ** 2 + (testPos.z - pillar.z) ** 2) < 2) {
+                  valid = false;
+                  break;
+                }
+              }
+              
+              if (valid) {
+                enemy.userData.direction = altDir;
+                enemy.mesh.position = enemy.mesh.position.add(altDir.scale(speed));
+                break;
+              }
+            }
+          }
+          
+          // Face player
+          enemy.mesh.lookAt(new BABYLON.Vector3(playerMesh.position.x, enemy.mesh.position.y, playerMesh.position.z));
+          
+          // Boss bigger and pulsing
+          if (enemy.userData.isBoss) {
+            const pulse = 1.2 + Math.sin(enemy.userData.phase * 2) * 0.15;
+            enemy.mesh.scaling = new BABYLON.Vector3(pulse, pulse, pulse);
+          }
+          
+          const dist = BABYLON.Vector3.Distance(playerMesh.position, enemy.mesh.position);
+          if (dist < (enemy.userData.isBoss ? 2.5 : 1.8)) {
+            if (shieldTimer > 0) {
+              shieldTimer = 0;
+              playerMesh.shield.material.alpha = 0;
+              document.getElementById('powerup-indicator').classList.add('hidden');
+              playSound('hurt');
+            } else {
+              takeDamage(enemy.userData.isBoss ? 40 : 20);
+            }
+          }
+        });
+        
+        checkRoomTransition();
+      });
+    }
+
+    function showExitDoor() {
+      const doorMat = new BABYLON.StandardMaterial('exitDoor', scene);
+      doorMat.diffuseColor = new BABYLON.Color3(0.3, 1, 0.5);
+      doorMat.emissiveColor = new BABYLON.Color3(0.2, 0.8, 0.3);
+      
+      const halfSize = ROOM_SIZE / 2;
+      
+      // Create multiple exit indicators
+      for (let i = -1; i <= 1; i++) {
+        const exitTop = BABYLON.MeshBuilder.CreateGround('exitTop' + i, { width: 2, height: 2 }, scene);
+        exitTop.position = new BABYLON.Vector3(i * 2, 0.05, -halfSize + 1);
+        exitTop.material = doorMat;
+        glowLayer.addIncludedOnlyMesh(exitTop);
+        walls.push(exitTop);
+      }
+      
+      // Show exit hint
+      document.getElementById('exit-hint').style.display = 'block';
+    }
+
+    function checkCollision(pos) {
+      const halfSize = ROOM_SIZE / 2 - 1;
+      const doorSize = 6;
+      
+      // Check if in door zone (top exit) - NO collision
+      const inDoorZone = Math.abs(pos.x) < doorSize / 2 && pos.z < -halfSize + 2;
+      
+      if (inDoorZone) {
+        return false;
+      }
+      
+      // Wall boundaries
+      if (pos.x < -halfSize || pos.x > halfSize || pos.z < -halfSize || pos.z > halfSize) {
+        return true;
+      }
+      
+      // Pillar collisions - use dynamic pillar list based on room
+      const pillarPositions = [
+        { x: -12, z: -12 }, { x: 12, z: -12 },
+        { x: -12, z: 12 }, { x: 12, z: 12 },
+        { x: 0, z: -12 }, { x: 0, z: 12 }
+      ];
+      if (currentRoom >= 2) pillarPositions.push({ x: -6, z: -6 }, { x: 6, z: -6 });
+      if (currentRoom >= 3) pillarPositions.push({ x: -6, z: 6 }, { x: 6, z: 6 });
+      if (currentRoom >= 4) pillarPositions.push({ x: -15, z: 0 }, { x: 15, z: 0 });
+      if (currentRoom >= 5) pillarPositions.push({ x: 0, z: -18 }, { x: 0, z: 18 });
+      
+      const playerRadius = 0.8; // Player collision radius
+      
+      for (const pillar of pillarPositions) {
+        const dist = Math.sqrt((pos.x - pillar.x) ** 2 + (pos.z - pillar.z) ** 2);
+        if (dist < 1 + playerRadius) {
+          return true;
+        }
+      }
+      
+      return false;
+    }
+
+    function checkRoomTransition() {
+      const halfSize = ROOM_SIZE / 2;
+      const pos = playerMesh.position;
+      
+      // Check if player walked through exit door (past the wall)
+      if (orbsCollected >= totalOrbs && pos.z < -halfSize - 1 && !isTransitioning) {
+        nextRoom();
+      }
+    }
+
+    function nextRoom() {
+      isTransitioning = true;
+      playSound('escape');
+      document.getElementById('exit-hint').style.display = 'none';
+      
+      // Create transition effect - white flash
+      const flash = BABYLON.MeshBuilder.CreatePlane('flash', { size: 200 }, scene);
+      const flashMat = new BABYLON.StandardMaterial('flashMat', scene);
+      flashMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
+      flashMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
+      flashMat.alpha = 0.8;
+      flash.position = new BABYLON.Vector3(0, 50, 0);
+      flash.rotation.x = Math.PI / 2;
+      flash.material = flashMat;
+      
+      setTimeout(() => {
+        flash.dispose();
+        
+        currentRoom++;
+        score += 100;
+        
+        if (currentRoom > maxRooms) {
+          gameOver(true);
+          isTransitioning = false;
+          return;
+        }
+        
+        createPlayer();
+        createRoom(currentRoom);
+        updateHUD();
+        isTransitioning = false;
+      }, 500);
+    }
+
+    function takeDamage(amount) {
+      if (health > 0) {
+        health -= amount;
+        playSound('hurt');
+        
+        const overlay = document.getElementById('damage-overlay');
+        overlay.style.background = `radial-gradient(ellipse at center, transparent 0%, rgba(255,0,0,0.6) 100%)`;
+        setTimeout(() => {
+          overlay.style.background = 'radial-gradient(ellipse at center, transparent 0%, rgba(255,0,0,0) 100%)';
+        }, 200);
+        
+        document.getElementById('health-fill').style.width = Math.max(0, health) + '%';
+        document.getElementById('health-text').textContent = Math.max(0, health) + '%';
+        
+        if (health <= 0) {
+          lives--;
+          playSound('death');
+          
+          if (lives <= 0) {
+            gameOver(false);
+          } else {
+            health = 100;
+            document.getElementById('health-fill').style.width = '100%';
+            document.getElementById('health-text').textContent = '100%';
+            playerMesh.position = new BABYLON.Vector3(0, 0, ROOM_SIZE/4);
+            document.getElementById('lives').textContent = lives;
+          }
+        }
+      }
+    }
+
+    function gameOver(won) {
+      isGameOver = true;
+      isPlaying = false;
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('game-over').style.display = 'flex';
+      
+      if (won) {
+        document.querySelector('#game-over h1').textContent = 'YOU ESCAPED!';
+        document.querySelector('#game-over h1').style.color = '#00ff88';
+      } else {
+        document.querySelector('#game-over h1').textContent = 'CAUGHT!';
+        document.querySelector('#game-over h1').style.color = '#ff3366';
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('room').textContent = currentRoom + '/' + maxRooms;
+      document.getElementById('current-room').textContent = currentRoom;
+      document.getElementById('lives').textContent = lives;
+      document.getElementById('orbs-count').textContent = orbsCollected;
+      document.getElementById('orbs-total').textContent = totalOrbs;
+      document.getElementById('enemy-count').textContent = evilPacMen.length;
+    }
+
+    createScene();
+
+    engine.runRenderLoop(() => {
+      scene.render();
+    });
+
+    window.addEventListener('resize', () => {
+      engine.resize();
+    });
+  </script>
+</body>
+</html>

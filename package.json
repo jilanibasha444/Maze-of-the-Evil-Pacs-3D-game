@@ -1,0 +1,17 @@
+{
+  "name": "zombie-flight-game",
+  "version": "1.0.0",
+  "description": "3D Flight Game - Zombie Apocalypse Theme",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "docker:build": "docker-compose build",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "ws": "^8.14.2"
+  }
+}
